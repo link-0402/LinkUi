@@ -13,6 +13,7 @@ internal static class StoreScenarios
         {
             Scenarios.Run(RoundTrip);
             Scenarios.Run(MissingFile);
+            Scenarios.Run(NothingStored);
             Scenarios.Run(CorruptFile);
             Scenarios.Run(BadFields);
             Scenarios.Run(Dirty);
@@ -52,6 +53,15 @@ internal static class StoreScenarios
         Assertions.Check(!File.Exists(path + ".tmp"), "no temp file left");
     }
     static void MissingFile() { var (_, path) = Temp(); var s = WindowStore.Load(path, _ => { }); Assertions.Check(s.Get("x") == WindowPrefs.Default && !File.Exists(path) && !s.IsDirty, "missing file: defaults, nothing written"); }
+    static void NothingStored()  // a first open keeps Dalamud's preset
+    {
+        var (_, path) = Temp(); File.WriteAllText(path, """{ "a": { "pinned": true } }""");
+        var s = WindowStore.Load(path, _ => { });
+        Assertions.Check(s.TryGet("a", out var a) && a.Pinned, "a stored window is found");
+        Assertions.Check(!s.TryGet("b", out _), "a window with no entry has nothing stored");
+        s.Set("b", WindowPrefs.Default); Assertions.Check(!s.TryGet("b", out _), "storing the defaults adds no entry");
+        s.Set("b", WindowPrefs.Default with { ClickThrough = true }); Assertions.Check(s.TryGet("b", out var b) && b.ClickThrough, "storing a change adds the entry");
+    }
     static void CorruptFile()
     {
         var (_, path) = Temp(); File.WriteAllText(path, "{not json"); File.WriteAllText(path + ".bad", "old");

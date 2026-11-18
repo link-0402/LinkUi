@@ -73,6 +73,9 @@ internal sealed class WindowStore
     /// <summary>The window's settings, or <see cref="WindowPrefs.Default"/> when it has none.</summary>
     public WindowPrefs Get(string windowId) => windows.TryGetValue(windowId, out var prefs) ? prefs : WindowPrefs.Default;
 
+    /// <summary>The window's stored settings; false when it has none yet.</summary>
+    public bool TryGet(string windowId, out WindowPrefs prefs) => windows.TryGetValue(windowId, out prefs);
+
     /// <summary>Stores the settings with opacity clamped to [0.2, 1] (NaN becomes 1); marks dirty only on a change.</summary>
     public void Set(string windowId, WindowPrefs prefs)
     {

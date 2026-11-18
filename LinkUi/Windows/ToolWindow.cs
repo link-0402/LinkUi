@@ -9,7 +9,8 @@ namespace LinkUi;
 /// plugin's <see cref="HeaderActions"/>, then pin, options and close. The window's pin, click-through,
 /// stay-on-top and opacity are kept in the host's window store. Draw the window's body in <see cref="DrawContent"/>.
 /// The stored pin, click-through and stay on top are applied when the window first opens and win over values
-/// set before that, so set them through the window once it has opened.
+/// set before that, so set them through the window once it has opened. A window with nothing stored keeps
+/// what it has then (Dalamud's saved preset) and stores that.
 /// </summary>
 public abstract partial class ToolWindow : Window
 {
@@ -96,11 +97,15 @@ public abstract partial class ToolWindow : Window
         var prefs = host.Windows.Get(storeId);
         if (!prefsApplied)
         {
-            // Dalamud restores its own preset just before the first PreDraw: ours win.
+            // Dalamud restores its own preset just before the first PreDraw: stored values win. A window with
+            // none yet (first open after an upgrade) keeps Dalamud's, and SyncPrefs stores them.
             prefsApplied = true;
-            IsPinned = prefs.Pinned;
-            IsClickthrough = prefs.ClickThrough;
-            IsTopMost = prefs.TopMost;
+            if (host.Windows.TryGet(storeId, out var stored))
+            {
+                IsPinned = stored.Pinned;
+                IsClickthrough = stored.ClickThrough;
+                IsTopMost = stored.TopMost;
+            }
         }
 
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, prefs.Opacity);
