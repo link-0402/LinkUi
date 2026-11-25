@@ -23,6 +23,7 @@ internal static class StoreScenarios
             Scenarios.Run(ByteOrderMark);
             Scenarios.Run(HandEdits);
             Scenarios.Run(NoSaveAfterFailedRead);
+            Scenarios.Run(Collapsed);
         }
         finally
         {
@@ -122,5 +123,17 @@ internal static class StoreScenarios
         }
         s.Set("w", WindowPrefs.Default with { Pinned = true });
         Assertions.Check(!s.Save() && File.ReadAllBytes(path).AsSpan().SequenceEqual(before) && logs == 1, "after a failed read, save writes nothing");
+    }
+    static void Collapsed()
+    {
+        var (_, path) = Temp(); var s = WindowStore.Load(path, _ => { });
+        var folded = WindowPrefs.Default with { Collapsed = true, ExpandedWidth = 640, ExpandedHeight = 480 };
+        s.Set("folded", folded); s.Set("open", WindowPrefs.Default with { Pinned = true }); s.Save();
+        var back = WindowStore.Load(path, _ => { });
+        Assertions.Check(back.Get("folded") == folded, "a collapsed window comes back collapsed with its expanded size");
+        Assertions.Check(!back.Get("open").Collapsed && File.ReadAllText(path).Split("\"collapsed\"").Length == 2, "an expanded window writes no collapsed fields");
+        File.WriteAllText(path, """{ "a": { "collapsed": true, "expandedWidth": 0, "expandedHeight": 300 }, "b": { "collapsed": true } }""");
+        var bad = WindowStore.Load(path, _ => { });
+        Assertions.Check(!bad.Get("a").Collapsed && !bad.Get("b").Collapsed, "collapsed without a usable size loads expanded");
     }
 }

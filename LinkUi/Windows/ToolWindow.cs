@@ -73,6 +73,9 @@ public abstract partial class ToolWindow : Window
     /// <summary>Shows the header's collapse button. False for a window created with <c>NoCollapse</c>.</summary>
     public bool AllowCollapse { get; set; }
 
+    /// <summary>The window is folded into its header, so its real size is only the header's.</summary>
+    public bool IsCollapsed => collapsed;
+
     /// <summary>Muted text after the title, such as the open file; null for none.</summary>
     public string? Subtitle { get; set; }
 
@@ -109,18 +112,6 @@ public abstract partial class ToolWindow : Window
 
     public sealed override void PreDraw()
     {
-        // The scroll flags stay on the outer window (the child scrolls), except when it sizes itself.
-        // Last frame's forced flags are stripped first, so turning AlwaysAutoResize on or off never moves them into the child.
-        var incoming = Flags & ~(Chrome | forced);
-        ContentFlags |= incoming & ContentMask;
-        var own = incoming & ~ContentMask;
-        var extra = (own & ImGuiWindowFlags.AlwaysAutoResize) == 0 ? ScrollFlags : ImGuiWindowFlags.None;
-        if (collapsed)
-            extra |= CollapsedFlags;
-        Flags = own | Chrome | extra;
-        forced = extra & ~own;
-        HoldSizeWhileCollapsed();
-
         SplitName();
         var prefs = host.Windows.Get(storeId);
         if (!prefsApplied)
@@ -133,8 +124,25 @@ public abstract partial class ToolWindow : Window
                 IsPinned = stored.Pinned;
                 IsClickthrough = stored.ClickThrough;
                 IsTopMost = stored.TopMost;
+                if (stored.Collapsed)
+                {
+                    collapsed = true;
+                    expandedSize = new Vector2(stored.ExpandedWidth, stored.ExpandedHeight);
+                }
             }
         }
+
+        // The scroll flags stay on the outer window (the child scrolls), except when it sizes itself.
+        // Last frame's forced flags are stripped first, so turning AlwaysAutoResize on or off never moves them into the child.
+        var incoming = Flags & ~(Chrome | forced);
+        ContentFlags |= incoming & ContentMask;
+        var own = incoming & ~ContentMask;
+        var extra = (own & ImGuiWindowFlags.AlwaysAutoResize) == 0 ? ScrollFlags : ImGuiWindowFlags.None;
+        if (collapsed)
+            extra |= CollapsedFlags;
+        Flags = own | Chrome | extra;
+        forced = extra & ~own;
+        HoldSizeWhileCollapsed();
 
         ImGui.PushStyleVar(ImGuiStyleVar.Alpha, prefs.Opacity);
         // A self-sizing window keeps its real padding, so ImGui's fit adds it on both sides and a row that
@@ -190,7 +198,7 @@ public abstract partial class ToolWindow : Window
             if ((Flags & ImGuiWindowFlags.AlwaysAutoResize) != 0)
                 DrawAutoResizeContent(windowPos, headerHeight, m);
             else
-                DrawChildContent(windowPos, headerHeight);
+                DrawChildContent(windowPos, headerHeight, collapsed ? MathF.Max(1, expandedSize.Y - headerHeight) : 0);
         }
         finally
         {
@@ -260,14 +268,17 @@ public abstract partial class ToolWindow : Window
         }
     }
 
-    /// <summary>The content in a child under the header that scrolls on its own; its background stays the window's.</summary>
-    private void DrawChildContent(Vector2 windowPos, float headerHeight)
+    /// <summary>
+    /// The content in a child under the header that scrolls on its own; its background stays the window's.
+    /// <paramref name="height"/> 0 fills the window; a collapsed window lays it out at its expanded height, clipped away.
+    /// </summary>
+    private void DrawChildContent(Vector2 windowPos, float headerHeight, float height)
     {
         ImGui.SetCursorScreenPos(windowPos + new Vector2(0, headerHeight));
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         try
         {
-            ImGui.BeginChild(ContentId, Vector2.Zero, false, ContentFlags | ImGuiWindowFlags.AlwaysUseWindowPadding);
+            ImGui.BeginChild(ContentId, new Vector2(0, height), false, ContentFlags | ImGuiWindowFlags.AlwaysUseWindowPadding);
         }
         finally
         {
@@ -322,14 +333,15 @@ public abstract partial class ToolWindow : Window
     }
 
     /// <summary>
-    /// Saves pin, click-through and stay on top when they differ from the store, whoever changed them.
+    /// Saves pin, click-through, stay on top and collapsed when they differ from the store, whoever changed them.
     /// Opacity is saved by the options menu when a drag ends.
     /// </summary>
     private void SyncPrefs()
     {
         var store = host.Windows;
         var stored = store.Get(storeId);
-        var now = new WindowPrefs(stored.Opacity, IsPinned, IsClickthrough, IsTopMost);
+        var now = new WindowPrefs(stored.Opacity, IsPinned, IsClickthrough, IsTopMost, collapsed,
+            collapsed ? expandedSize.X : 0, collapsed ? expandedSize.Y : 0);
         if (now == stored)
             return;
         store.Set(storeId, now);

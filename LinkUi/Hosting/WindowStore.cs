@@ -2,8 +2,12 @@ using System.Text.Json;
 
 namespace LinkUi;
 
-/// <summary>One window's header settings.</summary>
-internal readonly record struct WindowPrefs(float Opacity, bool Pinned, bool ClickThrough, bool TopMost)
+/// <summary>
+/// One window's header settings. A collapsed window keeps the size it had before (ImGui saves the header-high
+/// one), so it can expand to it after a reload; both sizes are 0 while it is expanded.
+/// </summary>
+internal readonly record struct WindowPrefs(float Opacity, bool Pinned, bool ClickThrough, bool TopMost,
+    bool Collapsed = false, float ExpandedWidth = 0, float ExpandedHeight = 0)
 {
     public static readonly WindowPrefs Default = new(1f, false, false, false);
 }
@@ -111,6 +115,12 @@ internal sealed class WindowStore
                     writer.WriteBoolean("pinned", prefs.Pinned);
                     writer.WriteBoolean("clickthrough", prefs.ClickThrough);
                     writer.WriteBoolean("topmost", prefs.TopMost);
+                    if (prefs.Collapsed)
+                    {
+                        writer.WriteBoolean("collapsed", true);
+                        writer.WriteNumber("expandedWidth", prefs.ExpandedWidth);
+                        writer.WriteNumber("expandedHeight", prefs.ExpandedHeight);
+                    }
                     writer.WriteEndObject();
                 }
                 writer.WriteEndObject();
@@ -142,8 +152,16 @@ internal sealed class WindowStore
             prefs = prefs with { ClickThrough = clickThrough };
         if (Flag(window, "topmost") is { } topMost)
             prefs = prefs with { TopMost = topMost };
+        // Folded only with a usable size to expand to.
+        if (Flag(window, "collapsed") == true && Length(window, "expandedWidth") is { } w && Length(window, "expandedHeight") is { } h)
+            prefs = prefs with { Collapsed = true, ExpandedWidth = w, ExpandedHeight = h };
         return prefs;
     }
+
+    /// <summary>The field's value when it is a positive, finite JSON number, else null.</summary>
+    private static float? Length(JsonElement window, string name) =>
+        window.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            && (float)value.GetDouble() is var length && float.IsFinite(length) && length > 0 ? length : null;
 
     /// <summary>The field's value when it is a JSON boolean, else null.</summary>
     private static bool? Flag(JsonElement window, string name) =>
