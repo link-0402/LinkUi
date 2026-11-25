@@ -2,13 +2,13 @@ namespace LinkUi;
 
 /// <summary>What the header has to fit, in pixels at the metrics' scale.</summary>
 internal readonly record struct HeaderInput(float Width, float ButtonSize, float IconWidth, bool HasIcon, float TitleWidth, float SubtitleWidth,
-    int PluginActions, bool ShowPin, bool ShowClose, bool ClickThrough, float PillWidth, Metrics M);
+    int PluginActions, bool ShowCollapse, bool ShowClose, bool ClickThrough, float PillWidth, Metrics M);
 
 /// <summary>Where the plugin actions go and how much of the title, subtitle and click-through pill shows.</summary>
 internal readonly record struct HeaderResult(bool ActionsInHeader, bool ActionsInMenu, float TitleShown, float SubtitleShown, bool ShowButtons, bool ShowPill, float PillShown);
 
 /// <summary>
-/// The header's fold and clip rules. Pin, options and close always fit; the plugin actions fold into the
+/// The header's fold and clip rules. Collapse, options and close always fit; the plugin actions fold into the
 /// options menu once they would squeeze the title below its minimum, and the subtitle clips before the title.
 /// In click-through mode only the pill shows.
 /// </summary>
@@ -32,7 +32,7 @@ internal static class HeaderLayout
             showButtons = true;
             showPill = false;
             pillShown = 0;
-            var buttons = (input.ShowPin ? 1 : 0) + 1 + (input.ShowClose ? 1 : 0);
+            var buttons = (input.ShowCollapse ? 1 : 0) + 1 + (input.ShowClose ? 1 : 0);
             var fixedWidth = buttons * input.ButtonSize + (buttons - 1) * m.HeaderButtonGap + m.HeaderPadRight;
             var actions = input.PluginActions > 0 ? input.PluginActions * (input.ButtonSize + m.HeaderButtonGap) + 2 * m.SeparatorMargin + 1 : 0;
             var withActions = input.Width - left - fixedWidth - actions - m.HeaderGap;
@@ -57,7 +57,7 @@ internal static class HeaderLayout
         var text = input.TitleWidth + (input.SubtitleWidth > 0 ? m.HeaderGap + input.SubtitleWidth : 0);
         if (input.ClickThrough)
             return left + text + m.HeaderGap + input.PillWidth + m.HeaderPadRight;
-        var buttons = (input.ShowPin ? 1 : 0) + 1 + (input.ShowClose ? 1 : 0);
+        var buttons = (input.ShowCollapse ? 1 : 0) + 1 + (input.ShowClose ? 1 : 0);
         var fixedWidth = buttons * input.ButtonSize + (buttons - 1) * m.HeaderButtonGap + m.HeaderPadRight;
         var actions = input.PluginActions > 0 ? input.PluginActions * (input.ButtonSize + m.HeaderButtonGap) + 2 * m.SeparatorMargin + 1 : 0;
         return left + text + m.HeaderGap + actions + fixedWidth;

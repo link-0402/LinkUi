@@ -49,7 +49,7 @@ internal static class LayoutScenarios
     }
     static void HeaderWide()   { var r = HeaderLayout.Compute(Input(560)); Assertions.Check(r.ActionsInHeader && !r.ActionsInMenu && r.TitleShown == 120 && r.ShowButtons, "wide: everything shows"); }
     static void HeaderNarrow() { var r = HeaderLayout.Compute(Input(300)); Assertions.Check(!r.ActionsInHeader && r.ActionsInMenu && r.TitleShown == 120, "300 px: actions fold into the menu"); }
-    static void HeaderLongTitle() { var r = HeaderLayout.Compute(Input(300, title: 400)); Assertions.Check(r.TitleShown == 185 && r.ShowButtons, "long title clips to 185, pin/options/close stay"); }
+    static void HeaderLongTitle() { var r = HeaderLayout.Compute(Input(300, title: 400)); Assertions.Check(r.TitleShown == 185 && r.ShowButtons, "long title clips to 185, collapse/options/close stay"); }
     static void HeaderSubtitleClipsFirst() { var r = HeaderLayout.Compute(Input(400, sub: 200, actions: 0)); Assertions.Check(r.TitleShown == 120 && r.SubtitleShown == 159, "subtitle clips before the title"); }
     static void HeaderClickThrough() { var r = HeaderLayout.Compute(Input(560, ct: true)); Assertions.Check(!r.ShowButtons && r.ShowPill && !r.ActionsInHeader && !r.ActionsInMenu, "click-through: only the pill"); }
     static void HeaderTiny() { var r = HeaderLayout.Compute(Input(50, sub: 80)); Assertions.Check(r.TitleShown >= 0 && r.SubtitleShown >= 0 && r.PillShown >= 0, "50 px: no negative widths"); }

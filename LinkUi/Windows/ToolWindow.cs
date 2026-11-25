@@ -6,7 +6,8 @@ namespace LinkUi;
 
 /// <summary>
 /// A Dalamud window with LinkUi's own header instead of the title bar: plugin icon, title, subtitle, the
-/// plugin's <see cref="HeaderActions"/>, then pin, options and close. The window's pin, click-through,
+/// plugin's <see cref="HeaderActions"/>, then collapse, options and close. Collapsing (the button, or a double-click
+/// on the header) shrinks the window to its header until it is expanded again. The window's pin, click-through,
 /// stay-on-top and opacity are kept in the host's window store. Draw the window's body in <see cref="DrawContent"/>.
 /// The stored pin, click-through and stay on top are applied when the window first opens and win over values
 /// set before that, so set them through the window once it has opened. A window with nothing stored keeps
@@ -24,6 +25,9 @@ public abstract partial class ToolWindow : Window
 
     private const ImGuiWindowFlags ScrollFlags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
 
+    /// <summary>A collapsed window is only its header: it neither resizes nor scrolls.</summary>
+    private const ImGuiWindowFlags CollapsedFlags = ImGuiWindowFlags.NoResize | ScrollFlags;
+
     private const string ContentId = "##lu-content";
 
     private readonly LinkUiHost host;
@@ -35,11 +39,27 @@ public abstract partial class ToolWindow : Window
     private string storeId = string.Empty;
     private bool prefsApplied;
 
-    /// <summary>The scroll flags PreDraw put on the outer window last frame, so they never count as the consumer's.</summary>
-    private ImGuiWindowFlags forcedScroll;
+    /// <summary>The flags PreDraw added to the outer window last frame, so they never count as the consumer's.</summary>
+    private ImGuiWindowFlags forced;
 
     /// <summary>The header's natural width this frame, which a self-sizing window keeps room for.</summary>
     private float headerNaturalWidth;
+
+    private bool collapsed;
+
+    /// <summary>The window's size when it was collapsed, given back when it expands.</summary>
+    private Vector2 expandedSize;
+
+    /// <summary>
+    /// The consumer's <c>Size</c> and <c>SizeConstraints</c>, held while collapsed: Dalamud applies them after
+    /// PreDraw, so they would undo the header-high size. Put back on expand.
+    /// </summary>
+    private Vector2? heldSize;
+    private ImGuiCond heldSizeCondition;
+    private WindowSizeConstraints? heldConstraints;
+
+    /// <summary>How many style vars PreDraw pushed, so PostDraw pops the same.</summary>
+    private int preDrawVars;
 
     /// <exception cref="InvalidOperationException">No <see cref="LinkUiHost"/> exists yet.</exception>
     protected ToolWindow(string name, ImGuiWindowFlags flags = ImGuiWindowFlags.None)
@@ -47,7 +67,11 @@ public abstract partial class ToolWindow : Window
     {
         host = LinkUiHost.Current ?? throw new InvalidOperationException("Create the LinkUiHost before any ToolWindow.");
         ContentFlags = flags & ContentMask;
+        AllowCollapse = (flags & ImGuiWindowFlags.NoCollapse) == 0;
     }
+
+    /// <summary>Shows the header's collapse button. False for a window created with <c>NoCollapse</c>.</summary>
+    public bool AllowCollapse { get; set; }
 
     /// <summary>Muted text after the title, such as the open file; null for none.</summary>
     public string? Subtitle { get; set; }
@@ -87,11 +111,15 @@ public abstract partial class ToolWindow : Window
     {
         // The scroll flags stay on the outer window (the child scrolls), except when it sizes itself.
         // Last frame's forced flags are stripped first, so turning AlwaysAutoResize on or off never moves them into the child.
-        var scroll = (Flags & ImGuiWindowFlags.AlwaysAutoResize) == 0 ? ScrollFlags : ImGuiWindowFlags.None;
-        var incoming = Flags & ~(Chrome | forcedScroll);
+        var incoming = Flags & ~(Chrome | forced);
         ContentFlags |= incoming & ContentMask;
-        Flags = (incoming & ~ContentMask) | Chrome | scroll;
-        forcedScroll = scroll;
+        var own = incoming & ~ContentMask;
+        var extra = (own & ImGuiWindowFlags.AlwaysAutoResize) == 0 ? ScrollFlags : ImGuiWindowFlags.None;
+        if (collapsed)
+            extra |= CollapsedFlags;
+        Flags = own | Chrome | extra;
+        forced = extra & ~own;
+        HoldSizeWhileCollapsed();
 
         SplitName();
         var prefs = host.Windows.Get(storeId);
@@ -113,6 +141,14 @@ public abstract partial class ToolWindow : Window
         // fills the content region fits exactly; otherwise the content child pads itself.
         var autoSize = (Flags & ImGuiWindowFlags.AlwaysAutoResize) != 0;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, autoSize ? Theme.Current.Metrics.WindowPadding : Vector2.Zero);
+        preDrawVars = 2;
+        if (collapsed)
+        {
+            // ImGui's minimum window height could be taller than the header.
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, ImGui.GetStyle().WindowMinSize with { Y = 1 });
+            preDrawVars++;
+            ImGui.SetNextWindowSize(new Vector2(expandedSize.X, ImGui.GetFrameHeight() + Theme.Current.Metrics.HeaderExtra), ImGuiCond.Always);
+        }
         ImGui.PushStyleColor(ImGuiCol.Border, Theme.Current.Palette.WindowBorder);
         try
         {
@@ -129,6 +165,8 @@ public abstract partial class ToolWindow : Window
     public sealed override void Draw()
     {
         SplitName();
+        if (collapsed && !AllowCollapse)
+            SetCollapsed(false);
         var p = Theme.Current.Palette;
         var m = Theme.Current.Metrics;
         var windowPos = ImGui.GetWindowPos();
@@ -168,10 +206,58 @@ public abstract partial class ToolWindow : Window
         OnPostDraw();
     }
 
-    private static void PopPreDraw()
+    private void PopPreDraw()
     {
         ImGui.PopStyleColor();
-        ImGui.PopStyleVar(2);
+        ImGui.PopStyleVar(preDrawVars);
+    }
+
+    /// <summary>
+    /// Folds the window into its header or gives back the size it had. Runs inside the window (Draw), where
+    /// <c>SetWindowSize</c> applies to it. The content still draws while folded, clipped away, so per-frame work goes on.
+    /// </summary>
+    private void SetCollapsed(bool value)
+    {
+        if (value == collapsed)
+            return;
+        collapsed = value;
+        if (value)
+        {
+            expandedSize = ImGui.GetWindowSize();
+            return;
+        }
+        if (heldSize is { } size)
+        {
+            Size = size;
+            SizeCondition = heldSizeCondition;
+            heldSize = null;
+        }
+        if (heldConstraints is { } constraints)
+        {
+            SizeConstraints = constraints;
+            heldConstraints = null;
+        }
+        // A self-sizing window fits itself again.
+        if ((Flags & ImGuiWindowFlags.AlwaysAutoResize) == 0)
+            ImGui.SetWindowSize(expandedSize);
+    }
+
+    /// <summary>Takes the consumer's size settings out of Dalamud's reach while collapsed, including ones set since last frame.</summary>
+    private void HoldSizeWhileCollapsed()
+    {
+        if (!collapsed)
+            return;
+        if (Size is { } size)
+        {
+            heldSize = size;
+            heldSizeCondition = SizeCondition;
+            Size = null;
+        }
+        if (SizeConstraints is { } constraints)
+        {
+            heldConstraints = constraints;
+            SizeConstraints = null;
+        }
     }
 
     /// <summary>The content in a child under the header that scrolls on its own; its background stays the window's.</summary>

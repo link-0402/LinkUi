@@ -63,7 +63,7 @@ public abstract partial class ToolWindow
         var width = ImGui.GetWindowWidth();
         var headerMax = windowPos + new Vector2(width, headerHeight);
         var drawList = ImGui.GetWindowDrawList();
-        PaintHeader(drawList, windowPos, headerMax, focused, rounding);
+        PaintHeader(drawList, windowPos, headerMax, focused, rounding, collapsed);
 
         var buttonSize = ImGui.GetFrameHeight();
         var fontSize = ImGui.GetFontSize();
@@ -83,7 +83,7 @@ public abstract partial class ToolWindow
             pillWidth = m.PillPadX * 2 + pointerSize.X + m.HeaderGap + pillTextWidth.Get(PillText, font, fontSize, MeasureText);
         }
         var input = new HeaderInput(width, buttonSize, iconSize.X, iconGlyph != null, titleFull, subtitleFull,
-            actionCount, AllowPinning, ShowCloseButton, clickThrough, pillWidth, m);
+            actionCount, AllowCollapse, ShowCloseButton, clickThrough, pillWidth, m);
         layout = HeaderLayout.Compute(input);
         naturalWidth = HeaderLayout.NaturalWidth(input);
         // Read every frame, so the pill never sees a stale state when it appears.
@@ -104,7 +104,12 @@ public abstract partial class ToolWindow
         if (layout.SubtitleShown > 0)
             ClippedText(drawList, subtitle!, new Vector2(x + layout.TitleShown + m.HeaderGap, textY), layout.SubtitleShown, subtitleFull, p.Muted);
 
-        // Right to left: close, options, pin, then the plugin actions behind a separator.
+        // A double-click on the header's empty part folds the window, as on ImGui's own title bar.
+        if (AllowCollapse && ImGui.IsWindowHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)
+            && ImGui.IsMouseHoveringRect(windowPos, headerMax) && !ImGui.IsAnyItemHovered())
+            SetCollapsed(!collapsed);
+
+        // Right to left: close, options, collapse, then the plugin actions behind a separator.
         var top = windowPos.Y + (headerHeight - buttonSize) / 2;
         var right = headerMax.X - m.HeaderPadRight;
         optionsAnchor = new Vector2(right, headerMax.Y);
@@ -128,13 +133,13 @@ public abstract partial class ToolWindow
         right -= buttonSize;
         if (HeaderButton("##lu-opt", Glyphs.Of(FontAwesomeIcon.Bars), "Window options", new Vector2(right, top), buttonSize, false, focused))
             ImGui.OpenPopup(OptionsPopup);
-        if (AllowPinning)
+        if (AllowCollapse)
         {
             right -= m.HeaderButtonGap + buttonSize;
-            var pinned = IsPinned;
-            if (HeaderButton("##lu-pin", Glyphs.Of(FontAwesomeIcon.Thumbtack), pinned ? "Unpin window" : "Pin window",
-                    new Vector2(right, top), buttonSize, pinned, focused))
-                IsPinned = !pinned;
+            var folded = collapsed;
+            if (HeaderButton("##lu-fold", Glyphs.Of(folded ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronUp),
+                    folded ? "Expand window" : "Collapse window", new Vector2(right, top), buttonSize, false, focused))
+                SetCollapsed(!folded);
         }
         if (!layout.ActionsInHeader)
             return null;
@@ -167,12 +172,13 @@ public abstract partial class ToolWindow
     /// <summary>
     /// The header fill with the window's top rounding, the line under it and, when focused, the accent strip.
     /// <paramref name="rounding"/> is the window's own: 0 where ImGui draws it square (docked, or in a viewport of its own).
+    /// A collapsed window is only the header, so its bottom corners round too.
     /// </summary>
-    private static void PaintHeader(ImDrawListPtr drawList, Vector2 min, Vector2 max, bool focused, float rounding)
+    private static void PaintHeader(ImDrawListPtr drawList, Vector2 min, Vector2 max, bool focused, float rounding, bool collapsed)
     {
         var p = Theme.Current.Palette;
         var m = Theme.Current.Metrics;
-        drawList.AddRectFilled(min, max, ImGui.GetColorU32(p.Header), rounding, ImDrawFlags.RoundCornersTop);
+        drawList.AddRectFilled(min, max, ImGui.GetColorU32(p.Header), rounding, collapsed ? ImDrawFlags.RoundCornersAll : ImDrawFlags.RoundCornersTop);
         drawList.AddRectFilled(new Vector2(min.X, max.Y - 1), max, ImGui.GetColorU32(p.WindowBorder));
         if (!focused)
             return;
