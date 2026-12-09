@@ -96,6 +96,8 @@ internal static class PaletteScenarios
             Assertions.Check(Oklch.Contrast(p.Muted, bg) >= 4.5f, $"Muted on {name} at least 4.5:1");
             Assertions.Check(Oklch.Contrast(p.Hint, bg) >= 3f, $"Hint on {name} at least 3:1");
         }
+        foreach (var (bg, name) in new[] { (p.Window, "Window"), (p.Panel, "Panel") })
+            Assertions.Check(Oklch.Contrast(p.Outline, bg) >= 3f, $"Outline on {name} at least 3:1");
     }
     static void AchromaticAccents()  // Review Focus 1
     {

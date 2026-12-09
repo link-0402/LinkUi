@@ -23,6 +23,8 @@ public sealed record Palette
     public Vector4 Border { get; init; }
     public Vector4 WindowBorder { get; init; }
     public Vector4 Hairline { get; init; }
+    /// <summary>The edge of a control that is only a box, such as an unticked checkbox: at least 3:1 on the window and the panel.</summary>
+    public Vector4 Outline { get; init; }
     public Vector4 Text { get; init; }
     public Vector4 Title { get; init; }
     public Vector4 Muted { get; init; }
@@ -100,6 +102,7 @@ public sealed record Palette
             Border = Oklch.Hex("#141414"),
             WindowBorder = Oklch.Hex("#121212"),
             Hairline = Oklch.Hex("#333333"),
+            Outline = Oklch.Hex("#707070"),
             Text = Oklch.Hex("#d9d9d9"),
             Title = Oklch.Hex("#e6e6e6"),
             Muted = Oklch.Hex("#909090"),
