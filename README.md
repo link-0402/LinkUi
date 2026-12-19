@@ -25,7 +25,7 @@ One `LinkUiHost` per plugin. `LinkUi.Demo/DemoPlugin.cs` is a working example.
 Subclass `ToolWindow` instead of Dalamud's `Window` and draw the body in `DrawContent()`.
 
 - `Subtitle`: muted text after the title, such as the open file; null for none.
-- `HeaderActions`: the plugin's header buttons, as `HeaderAction(icon, tooltip, onClick, lit)`. They move into the options menu when the window is narrow.
+- `HeaderActions`: the plugin's header buttons, as `HeaderAction(icon, tooltip, onClick, lit, drawn)`; `drawn` gets the button's rectangle each frame. They move into the options menu when the window is narrow.
 - `ContentFlags`: menu bar and scroll flags for the content area. Content flags set on `Flags` move here on the next frame, except `NoScrollbar` and `NoScrollWithMouse`, which stay on the outer window; with `AlwaysAutoResize` there's no content area and `ContentFlags` is ignored.
 - `OnPreDraw()` and `OnPostDraw()` replace `PreDraw` and `PostDraw`, which `ToolWindow` seals.
 - Override `DrawExtraOptions` to add your own rows to the options menu. They come after Opacity. If the actions fold into the menu, the rows come before "Plugin actions".
@@ -50,7 +50,7 @@ All in the static `Ui` class unless noted. Widgets need the host: call them only
 | `Chip` | Filter chip with a count and optional colour swatches. |
 | `Combo` | `ImGui.Combo` that Ctrl + mouse wheel also steps through. |
 | `ComboWheel` | Ctrl + mouse wheel stepping for any closed combo (`Scroll`, `Steps`, `Step`, `Pick`). |
-| `TabStrip` | Row of flat segments with an accent underline on the active one. |
+| `TabStrip` | Row of flat segments with an accent underline on the active one; `onItem` gets each segment's rectangle. |
 | `Slider` | Track filled up to the value, with the value centred on it. |
 | `SearchBox` | Search field with a clear button; Ctrl+F focuses it. |
 | `Splitter` | Drag handle between two panes. |

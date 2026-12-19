@@ -8,8 +8,9 @@ public static partial class Ui
     /// <summary>
     /// A row of flat segments, one per item; the active one is lighter with an accent underline. Each segment's
     /// id is its position, so the ids stay put while the text changes. True on the frame the index changed.
+    /// <paramref name="onItem"/> gets each segment's index and screen rectangle as it is drawn.
     /// </summary>
-    public static bool TabStrip(string id, ReadOnlySpan<string> items, ref int index)
+    public static bool TabStrip(string id, ReadOnlySpan<string> items, ref int index, Action<int, Vector2, Vector2>? onItem = null)
     {
         var p = Theme.Current.Palette;
         var m = Theme.Current.Metrics;
@@ -44,6 +45,7 @@ public static partial class Ui
                 var hovered = ImGui.IsItemHovered();
                 var min = ImGui.GetItemRectMin();
                 var max = ImGui.GetItemRectMax();
+                onItem?.Invoke(i, min, max);
                 var drawList = ImGui.GetWindowDrawList();
                 drawList.AddRectFilled(min, max, ImGui.GetColorU32(active ? p.Control : hovered ? p.FrameActive : p.Panel));
                 drawList.AddRect(min, max, ImGui.GetColorU32(p.Border), 0, ImDrawFlags.None, 1f);

@@ -159,6 +159,7 @@ public abstract partial class ToolWindow
             {
                 if (HeaderButton("##lu-a", Glyphs.Of(action.Icon), action.Tooltip, new Vector2(actionX, top), buttonSize, lit, focused))
                     clicked = action;
+                action.Drawn?.Invoke(new Vector2(actionX, top), new Vector2(actionX + buttonSize, top + buttonSize));
             }
             finally
             {

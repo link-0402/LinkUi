@@ -124,6 +124,7 @@ public abstract partial class ToolWindow
             {
                 if (ImGui.Selectable(MenuLabelFor(i, action, spaces)))
                     clicked = action;
+                action.Drawn?.Invoke(ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
             }
             finally
             {
