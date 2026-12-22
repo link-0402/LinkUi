@@ -93,6 +93,16 @@ public static partial class Ui
         return clicked;
     }
 
+    /// <summary>
+    /// ImGui's checkbox with its box outlined in <see cref="Palette.Outline"/>, so an unticked box shows on
+    /// the window and the panel (the frame fill alone sits too close to both). True on the frame it flipped.
+    /// </summary>
+    public static bool Checkbox(string label, ref bool on)
+    {
+        using var _ = Style.Override().Colour(ImGuiCol.Border, Theme.Current.Palette.Outline);
+        return ImGui.Checkbox(label, ref on);
+    }
+
     /// <summary>A button that stays pressed while on. True on the frame it flipped.</summary>
     public static bool ToggleButton(string label, ref bool on, bool enabled = true)
     {

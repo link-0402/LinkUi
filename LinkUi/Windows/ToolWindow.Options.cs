@@ -62,20 +62,20 @@ public abstract partial class ToolWindow
         if (AllowPinning)
         {
             var pinned = IsPinned;
-            if (ImGui.Checkbox("Pin window", ref pinned))
+            if (Ui.Checkbox("Pin window", ref pinned))
                 IsPinned = pinned;
         }
         if (AllowClickthrough)
         {
             var clickThrough = IsClickthrough;
-            if (ImGui.Checkbox("Make click-through", ref clickThrough))
+            if (Ui.Checkbox("Make click-through", ref clickThrough))
                 IsClickthrough = clickThrough;
             // Only a window outside the game window has a viewport of its own to keep on top.
             ImGui.BeginDisabled(inMainViewport);
             try
             {
                 var topMost = IsTopMost;
-                if (ImGui.Checkbox("Stay on top", ref topMost))
+                if (Ui.Checkbox("Stay on top", ref topMost))
                     IsTopMost = topMost;
             }
             finally
